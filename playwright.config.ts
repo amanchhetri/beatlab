@@ -6,10 +6,21 @@ export default defineConfig({
     baseURL: 'http://localhost:5173',
     headless: true,
   },
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: true,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      // The app, pointed at the local jam server below.
+      command: 'npm run dev',
+      url: 'http://localhost:5173',
+      reuseExistingServer: true,
+      timeout: 60_000,
+      env: { VITE_JAM_URL: 'ws://localhost:8787' },
+    },
+    {
+      // The jam room server (Cloudflare Worker + Durable Object, run locally).
+      command: 'npm --prefix server run dev',
+      port: 8787,
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
+  ],
 });

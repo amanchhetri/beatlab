@@ -92,6 +92,7 @@ export function PatternList() {
                   type="text"
                   className="pattern-item__edit"
                   aria-label="Pattern name"
+                  maxLength={24}
                   autoFocus
                   value={draftName}
                   onChange={e => setDraftName(e.target.value)}

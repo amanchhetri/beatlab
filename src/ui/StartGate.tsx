@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { audio } from '../audio/engine';
 import { syncEngineFromStore } from '../audio';
 import { ArrowIcon, ArrowOutIcon } from './icons';
+import { leaveJam, useJam } from '../jam';
 import './StartGate.css';
 
 type Status = 'idle' | 'loading' | 'failed';
@@ -38,6 +39,9 @@ const HIT_BY_CELL = new Map(HITS.map(h => [h.row * GRID_COLS + h.col, h.voice]))
 export function StartGate({ onReady }: { onReady: () => void }) {
   const [status, setStatus] = useState<Status>('idle');
   const [tick, setTick] = useState(0);
+  const jamStatus = useJam(s => s.status);
+  const joining = jamStatus === 'connecting' || jamStatus === 'live' || jamStatus === 'reconnecting';
+  const ended = jamStatus === 'ended';
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -46,6 +50,8 @@ export function StartGate({ onReady }: { onReady: () => void }) {
   }, []);
 
   async function handleStart() {
+    // A dead invite link: drop it and carry on with the visitor's own project.
+    if (ended) leaveJam();
     setStatus('loading');
     try {
       await audio.start();
@@ -93,14 +99,22 @@ export function StartGate({ onReady }: { onReady: () => void }) {
             })}
           </div>
 
-          <p className="sg-tagline">
+          <p className="sg-tagline" role={joining || ended ? 'status' : undefined}>
+            {joining ? (
+              'Joining a jam'
+            ) : ended ? (
+              'This jam has ended'
+            ) : (
+              <>
             Build a beat on a step grid, write a synth line in the piano roll, arrange the song, and export it as a
             WAV. All in the browser.
+              </>
+            )}
           </p>
 
           <button type="button" className="sg-cta" onClick={handleStart} disabled={status === 'loading'}>
             <span>
-              {status === 'loading' ? 'Loading samples' : status === 'failed' ? 'Try again' : 'Open the studio'}
+              {status === 'loading' ? 'Loading samples' : status === 'failed' ? 'Try again' : ended ? 'Continue to your own BeatLab' : 'Open the studio'}
             </span>
             <ArrowIcon size={24} />
           </button>

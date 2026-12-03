@@ -1,9 +1,11 @@
 .app-shell {
   display: grid;
   grid-template-columns: var(--col-w) minmax(0, 1fr);
-  grid-template-rows: var(--bar-h) minmax(0, 1fr) auto;
+  /* The jam row is empty (zero height) unless a room strip is showing. */
+  grid-template-rows: var(--bar-h) auto minmax(0, 1fr) auto;
   grid-template-areas:
     'bar bar'
+    'jam jam'
     'patterns main'
     'patterns playlist';
   height: 100dvh;
@@ -51,10 +53,11 @@
 @media (max-width: 760px) {
   .app-shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto auto;
+    grid-template-rows: auto auto auto auto auto auto;
     grid-template-areas:
       'bar'
       'tools'
+      'jam'
       'patterns'
       'main'
       'playlist';

@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react';
 import { useStore, replaceProject } from '../store/singleton';
 import {
-  downloadProjectFile,
   encodeProjectToUrlParam,
   readProjectFile,
   triggerDownload,
 } from '../lib/projectIO';
 import { renderPlaylistToBuffer, lastUsedBar } from '../lib/render';
 import { audioBufferToWavBlob } from '../lib/wavEncoder';
+import { inRoom, useJam } from '../jam';
+import { JamStartButton } from './JamControl';
+import { saveProjectFile, snapshotProject as snapshot, timestampedFilename } from './projectFile';
 import './ShareMenu.css';
 
 type Status =
@@ -16,29 +18,12 @@ type Status =
   | { kind: 'note'; message: string }
   | { kind: 'error'; message: string };
 
-function timestampedFilename(ext: string): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
-  return `beatlab-${stamp}.${ext}`;
-}
-
 export function ShareMenu() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
-
-  function snapshot() {
-    const s = useStore.getState();
-    return {
-      schemaVersion: 1 as const,
-      channels: s.channels,
-      patterns: s.patterns,
-      patternOrder: s.patternOrder,
-      playlist: s.playlist,
-      bpm: s.bpm,
-      mixer: s.mixer,
-    };
-  }
+  // Loading a file would replace the room's beat on this screen only, so it is off while in a room.
+  const jamStatus = useJam(s => s.status);
+  const loadBlocked = jamStatus === 'connecting' || inRoom(jamStatus);
 
   function flashNote(message: string) {
     setStatus({ kind: 'note', message });
@@ -51,7 +36,7 @@ export function ShareMenu() {
   }
 
   function handleSave() {
-    downloadProjectFile(snapshot(), timestampedFilename('beatlab'));
+    saveProjectFile();
     flashNote('Saved .beatlab file');
   }
 
@@ -138,12 +123,19 @@ export function ShareMenu() {
       <button type="button" className="btn" disabled={busy} onClick={handleSave} title="Save .beatlab file">
         Save
       </button>
-      <button type="button" className="btn" disabled={busy} onClick={handleLoadClick} title="Load .beatlab file">
+      <button
+        type="button"
+        className="btn"
+        disabled={busy || loadBlocked}
+        onClick={handleLoadClick}
+        title={loadBlocked ? 'Leave the jam to load a file' : 'Load .beatlab file'}
+      >
         Load
       </button>
       <button type="button" className="btn" disabled={busy} onClick={handleShareUrl} title="Copy share URL">
         Share link
       </button>
+      <JamStartButton />
       <button
         type="button"
         className="btn btn--ink"

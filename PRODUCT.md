@@ -18,7 +18,7 @@ BeatLab is a mini web DAW: build a drum pattern and a synth line, arrange patter
 
 ## Positioning
 
-A complete beat-making loop (step sequencer, piano roll, arranger, mixer, live record, WAV export) with no backend and no install, where the whole project fits in a shareable URL.
+A complete beat-making loop (step sequencer, piano roll, arranger, mixer, live record, WAV export) with no install, where the whole project fits in a shareable URL. Working alone needs no backend at all. Jam rooms, where several people edit the same beat live from an invite link, use one small Cloudflare service and nothing else.
 
 ## Operating Context
 
@@ -37,6 +37,8 @@ A complete beat-making loop (step sequencer, piano roll, arranger, mixer, live r
 - Pattern and Playlist playback modes, BPM, bar/step position readout.
 - Live record with 1/16 quantise.
 - WAV export, `.beatlab` save/load, shareable URL, localStorage autosave.
+- Jam rooms: start a room on the current beat, share the invite link, and up to 8 people edit it together in real time. No accounts. A room is kept for 24 hours after its last edit. A visitor's own saved project is never overwritten by a room.
+- Jam rooms depend on a Cloudflare Worker and Durable Object (`server/`). When that service is not configured or cannot be reached, the studio works exactly as it does solo.
 - Stack: Vite 8, React 19, TypeScript, Zustand, Tone.js; plain CSS files per component. Deployed on Vercel.
 - The audio engine and store are decoupled from React and covered by unit tests; a redesign changes the interface, not the engine or the project file format.
 - Not built yet (v1.5 backlog): multi-bar patterns, drag-resize of notes, per-note velocity, sample upload, pan, tap tempo, undo/redo. The interface must not imply these exist.

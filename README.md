@@ -12,7 +12,7 @@
 <!-- Drop a screenshot at public/screenshot.png to enable the preview below. -->
 <!-- ![BeatLab screenshot](public/screenshot.png) -->
 
-Drum step sequencer + piano roll for a polyphonic synth + multi-lane playlist for arranging patterns into a song. Per-channel mixer with mute/solo/volume, five synth presets, live filter cutoff and reverb. No backend, no install — open it in a browser and start playing.
+Drum step sequencer + piano roll for a polyphonic synth + multi-lane playlist for arranging patterns into a song. Per-channel mixer with mute/solo/volume, five synth presets, live filter cutoff and reverb. Jam rooms let several people edit the same beat live. No install, and no backend unless you jam — open it in a browser and start playing.
 
 ## Features
 
@@ -27,6 +27,7 @@ Drum step sequencer + piano roll for a polyphonic synth + multi-lane playlist fo
 - **Save / Load** — `.beatlab` project files (JSON, schema-versioned for forward compat)
 - **Shareable URL** — encode the whole project into a URL you can paste into any browser
 - **Autosave** — localStorage keeps your last session safe
+- **Jam rooms** — start a room, share the invite link, and edit the same beat together in real time (up to 8 people, no accounts)
 
 ## Stack
 
@@ -58,13 +59,23 @@ The audio engine (Tone.js) and data layer (Zustand store) are decoupled from Rea
 
 State lives in three slices: a project slice (channels, patterns, playlist, mixer), a transport slice (BPM, play state, record-arm, position), and a UI slice. localStorage autosave debounces project writes to 300 ms. Save/Load files and Shareable URLs serialize the same payload (with a `schemaVersion` field for forward compatibility).
 
+## Jam rooms
+
+"Start a jam" opens a room on your current beat and gives you an invite link. Anyone who opens it edits the same beat with you, live. To try it alone, open the link in a second window.
+
+How it works: every edit is a small action (`shared/actions.ts`) run through one pure reducer that both the browser and the server use. Each room is a Cloudflare Durable Object that validates actions, puts them in one order and relays them over WebSockets. The browser applies its own edits immediately and reconciles when the server's ordering arrives (`src/jam/sync.ts`).
+
+Your own project is safe: autosave pauses while you are in a room, and leaving brings your saved project back. Rooms are kept for 24 hours after the last edit. Without `VITE_JAM_URL` set, the jam controls are hidden and the app is fully client-side.
+
+Running and deploying the room server: see [`server/README.md`](server/README.md).
+
 ## Scripts
 
 ```bash
 npm run dev        # Vite dev server on :5173
 npm run build      # production build (tsc + vite)
-npm run test:run   # Vitest unit tests (72 passing)
-npm run test:e2e   # Playwright smoke test
+npm run test:run   # Vitest unit tests
+npm run test:e2e   # Playwright tests (starts the app and the local jam server)
 ```
 
 ## Status

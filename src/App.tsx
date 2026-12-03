@@ -8,6 +8,7 @@ import { PatternList } from './ui/PatternList';
 import { ChannelRack } from './ui/ChannelRack';
 import { PianoRoll } from './ui/PianoRoll';
 import { Playlist } from './ui/Playlist';
+import { JamStrip } from './ui/JamControl';
 import { inkForPattern, inkVars } from './ui/inks';
 import './App.css';
 
@@ -39,6 +40,7 @@ export default function App() {
   return (
     <div className="app-shell" style={inkVars(ink)}>
       <Transport />
+      <JamStrip />
       <PatternList />
       <main className="app-main">
         <ChannelRack />
