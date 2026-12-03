@@ -1,7 +1,22 @@
+import { useEffect, useState } from 'react';
 import { useStore } from '../store/singleton';
-import { STEPS_PER_BAR, type Channel } from '../store/types';
-import { MIN_CUTOFF, MAX_CUTOFF, SYNTH_PRESETS, SYNTH_PRESET_IDS, type SynthPresetId } from '../audio/presets';
+import { STEPS_PER_BAR } from '../store/types';
+import { audio } from '../audio/engine';
+import { emitHit, onHit } from '../lib/hits';
+import { loadDemoBeat } from '../lib/demo';
+import { CloseIcon } from './icons';
 import './ChannelRack.css';
+
+/** Computer-keyboard key that triggers each drum (see src/input/keyboard.ts). */
+const DRUM_KEY: Record<string, string> = {
+  kick: 'Z',
+  snare: 'X',
+  'hat-closed': 'C',
+  'hat-open': 'V',
+  clap: 'B',
+  perc: 'N',
+  crash: 'M',
+};
 
 export function ChannelRack() {
   const channels = useStore(s => s.channels);
@@ -17,22 +32,49 @@ export function ChannelRack() {
   const setChannelVolume = useStore(s => s.setChannelVolume);
   const toggleChannelMute = useStore(s => s.toggleChannelMute);
   const toggleChannelSolo = useStore(s => s.toggleChannelSolo);
-  const setSynthPreset = useStore(s => s.setSynthPreset);
-  const setSynthCutoff = useStore(s => s.setSynthCutoff);
-  const setSynthReverbWet = useStore(s => s.setSynthReverbWet);
+
+  // Hits played by hand (keyboard or click), counted per channel so each one
+  // restarts that row's flash.
+  const [handHits, setHandHits] = useState<Record<string, number>>({});
+  useEffect(
+    () => onHit(channelId => setHandHits(h => ({ ...h, [channelId]: (h[channelId] ?? 0) + 1 }))),
+    []
+  );
 
   const pattern = patterns[activePatternId];
   const showPlayhead = isPlaying && playbackMode === 'pattern';
 
+  const isEmpty =
+    Object.values(pattern.drumGrid).every(steps => steps.every(on => !on)) &&
+    Object.values(pattern.notes).every(notes => notes.length === 0);
+
+  function showPianoRoll(channelId: string) {
+    openPianoRoll(channelId);
+    document.getElementById('piano-roll')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
   return (
-    <section className="channel-rack">
+    <section className="channel-rack" aria-label="Channel rack">
       <div className="channel-rack__header">
-        <span className="channel-rack__title">Channel Rack</span>
-        <span className="channel-rack__pattern">{pattern.name}</span>
+        <h1 className="channel-rack__pattern">{pattern.name}</h1>
+        <p className="channel-rack__facts caps">16 steps · 4/4</p>
+        {isEmpty ? (
+          <p className="channel-rack__empty">
+            <span>This pattern is empty. Click a step to place a hit, or</span>
+            <button type="button" className="btn btn--ink" onClick={loadDemoBeat}>
+              Load a demo beat
+            </button>
+          </p>
+        ) : (
+          <p className="channel-rack__keys">
+            <kbd>Space</kbd> play <kbd>Z</kbd>–<kbd>M</kbd> drums <kbd>A</kbd>–<kbd>L</kbd> synth{' '}
+            <kbd>Shift</kbd> record
+          </p>
+        )}
       </div>
+
       <div className="channel-rack__grid">
-        <div className="rack-row rack-row--header">
-          <div className="rack-row__label rack-row__label--header" aria-hidden="true" />
+        <div className="rack-head" aria-hidden="true">
           <div className="rack-row__steps">
             {Array.from({ length: STEPS_PER_BAR }, (_, i) => (
               <div
@@ -50,87 +92,119 @@ export function ChannelRack() {
           const volume = settings?.volume ?? 1;
           const muted = !!settings?.muted;
           const soloed = !!settings?.soloed;
+          const isSynth = ch.type === 'synth';
+
+          const litAt = (i: number) =>
+            ch.type === 'drum'
+              ? !!pattern.drumGrid[ch.id]?.[i]
+              : (pattern.notes[ch.id] ?? []).some(n => n.step === i);
+
+          const struckBySequence = showPlayhead && !muted && litAt(position.step);
+          const handHitCount = handHits[ch.id] ?? 0;
 
           return (
-            <div key={ch.id} className={`rack-row rack-row--${ch.type}`}>
-              <div
+            <div
+              key={ch.id}
+              className={[
+                'rack-row',
+                `rack-row--${ch.type}`,
+                muted ? 'is-muted' : '',
+                soloed ? 'is-soloed' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              <button
+                type="button"
                 className="rack-row__label"
-                title={ch.type === 'synth' ? 'Double-click to open piano roll' : undefined}
-                onDoubleClick={() => {
-                  if (ch.type === 'synth') openPianoRoll(ch.id);
+                title={isSynth ? 'Show the piano roll' : `Play ${ch.name}`}
+                onClick={() => {
+                  if (ch.type === 'drum') {
+                    audio.playDrum(ch.sampleId);
+                    emitHit(ch.id);
+                  } else {
+                    showPianoRoll(ch.id);
+                  }
                 }}
               >
+                {handHitCount > 0 && <span key={`hand-${handHitCount}`} className="rack-row__flash" />}
+                {struckBySequence && <span key={`seq-${position.step}`} className="rack-row__flash" />}
                 <span className="rack-row__name">{ch.name}</span>
-                <button
-                  type="button"
-                  className={`rack-row__mix-btn rack-row__mix-btn--mute ${muted ? 'is-active' : ''}`}
-                  title={muted ? 'Unmute' : 'Mute'}
-                  aria-label={`${muted ? 'Unmute' : 'Mute'} ${ch.name}`}
-                  onClick={() => toggleChannelMute(ch.id)}
-                >
-                  M
-                </button>
-                <button
-                  type="button"
-                  className={`rack-row__mix-btn rack-row__mix-btn--solo ${soloed ? 'is-active' : ''}`}
-                  title={soloed ? 'Unsolo' : 'Solo'}
-                  aria-label={`${soloed ? 'Unsolo' : 'Solo'} ${ch.name}`}
-                  onClick={() => toggleChannelSolo(ch.id)}
-                >
-                  S
-                </button>
-                <input
-                  type="range"
-                  className="rack-row__vol"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={volume}
-                  onChange={e => setChannelVolume(ch.id, Number(e.target.value))}
-                  aria-label={`${ch.name} volume`}
-                  title={`Volume ${Math.round(volume * 100)}%`}
-                />
-                <button
-                  type="button"
-                  className="rack-row__clear"
-                  title={ch.type === 'synth' ? 'Remove all synth notes from this pattern' : 'Clear all steps in this row'}
-                  aria-label={`Clear ${ch.name}`}
-                  onClick={e => {
-                    e.stopPropagation();
-                    clearChannel(activePatternId, ch.id);
-                  }}
-                >
-                  ⌫
-                </button>
-              </div>
+                <kbd className="rack-row__key">{ch.type === 'drum' ? DRUM_KEY[ch.sampleId] : 'A–L'}</kbd>
+              </button>
 
+              <button
+                type="button"
+                className={`rack-row__mix-btn rack-row__mix-btn--mute ${muted ? 'is-active' : ''}`}
+                title={muted ? 'Unmute' : 'Mute'}
+                aria-label={`${muted ? 'Unmute' : 'Mute'} ${ch.name}`}
+                aria-pressed={muted}
+                onClick={() => toggleChannelMute(ch.id)}
+              >
+                M
+              </button>
+              <button
+                type="button"
+                className={`rack-row__mix-btn rack-row__mix-btn--solo ${soloed ? 'is-active' : ''}`}
+                title={soloed ? 'Unsolo' : 'Solo'}
+                aria-label={`${soloed ? 'Unsolo' : 'Solo'} ${ch.name}`}
+                aria-pressed={soloed}
+                onClick={() => toggleChannelSolo(ch.id)}
+              >
+                S
+              </button>
+              <input
+                type="range"
+                className="rack-row__vol"
+                min={0}
+                max={1}
+                step={0.01}
+                value={volume}
+                onChange={e => setChannelVolume(ch.id, Number(e.target.value))}
+                aria-label={`${ch.name} volume`}
+                title={`Volume ${Math.round(volume * 100)}%`}
+              />
+
+              {/* Destructive: hidden until the row is hovered or focused, and coloured apart from the mixer. */}
+              <button
+                type="button"
+                className="rack-row__clear"
+                title={isSynth ? 'Remove all synth notes from this pattern' : 'Clear all steps in this row'}
+                aria-label={`Clear ${ch.name}`}
+                onClick={() => clearChannel(activePatternId, ch.id)}
+              >
+                <CloseIcon size={12} />
+              </button>
               <div className="rack-row__steps">
                 {Array.from({ length: STEPS_PER_BAR }, (_, i) => {
-                  const lit =
-                    ch.type === 'drum'
-                      ? !!pattern.drumGrid[ch.id]?.[i]
-                      : (pattern.notes[ch.id] ?? []).some(n => n.step === i);
-                  const beatMarker = i % 4 === 0;
+                  const lit = litAt(i);
                   const onPlayhead = showPlayhead && position.step === i;
                   return (
                     <button
                       key={i}
                       type="button"
-                      aria-label={`Step ${i + 1}`}
+                      aria-label={`${ch.name} step ${i + 1}`}
+                      aria-pressed={lit}
+                      title={isSynth ? 'Edit notes in the piano roll' : undefined}
                       className={[
                         'step-cell',
                         lit ? 'is-lit' : '',
-                        beatMarker ? 'is-beat' : '',
+                        i % 4 === 0 ? 'is-beat' : '',
                         onPlayhead ? 'is-playhead' : '',
-                        ch.type === 'synth' ? 'is-synth' : '',
+                        isSynth ? 'is-synth' : '',
                       ]
                         .filter(Boolean)
                         .join(' ')}
                       onClick={() => {
                         if (ch.type === 'drum') {
+                          // Placing a hit is audible straight away.
+                          if (!lit) {
+                            audio.playDrum(ch.sampleId);
+                            emitHit(ch.id);
+                          }
                           toggleStep(activePatternId, ch.id, i);
                         } else {
-                          openPianoRoll(ch.id);
+                          showPianoRoll(ch.id);
                         }
                       }}
                     />
@@ -138,76 +212,10 @@ export function ChannelRack() {
                 })}
               </div>
 
-              {ch.type === 'synth' && (
-                <SynthSubRow
-                  channel={ch}
-                  onPresetChange={p => setSynthPreset(ch.id, p)}
-                  onCutoffChange={v => setSynthCutoff(ch.id, v)}
-                  onReverbChange={v => setSynthReverbWet(ch.id, v)}
-                />
-              )}
             </div>
           );
         })}
       </div>
     </section>
-  );
-}
-
-function SynthSubRow({
-  channel,
-  onPresetChange,
-  onCutoffChange,
-  onReverbChange,
-}: {
-  channel: Extract<Channel, { type: 'synth' }>;
-  onPresetChange: (p: SynthPresetId) => void;
-  onCutoffChange: (v: number) => void;
-  onReverbChange: (v: number) => void;
-}) {
-  const preset = SYNTH_PRESETS[channel.presetId];
-  const cutoff = channel.cutoff ?? preset.filterCutoff;
-  const reverbWet = channel.reverbWet ?? preset.reverbWet;
-
-  return (
-    <div className="rack-row__synth-controls">
-      <label className="rack-row__synth-field">
-        <span>Preset</span>
-        <select
-          value={channel.presetId}
-          onChange={e => onPresetChange(e.target.value as SynthPresetId)}
-        >
-          {SYNTH_PRESET_IDS.map(id => (
-            <option key={id} value={id}>
-              {SYNTH_PRESETS[id].label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="rack-row__synth-field">
-        <span>Cutoff</span>
-        <input
-          type="range"
-          min={MIN_CUTOFF}
-          max={MAX_CUTOFF}
-          step={50}
-          value={cutoff}
-          onChange={e => onCutoffChange(Number(e.target.value))}
-          title={`${Math.round(cutoff)} Hz`}
-        />
-      </label>
-      <label className="rack-row__synth-field">
-        <span>Reverb</span>
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={reverbWet}
-          onChange={e => onReverbChange(Number(e.target.value))}
-          title={`${Math.round(reverbWet * 100)}%`}
-        />
-      </label>
-    </div>
   );
 }

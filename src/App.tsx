@@ -8,12 +8,15 @@ import { PatternList } from './ui/PatternList';
 import { ChannelRack } from './ui/ChannelRack';
 import { PianoRoll } from './ui/PianoRoll';
 import { Playlist } from './ui/Playlist';
+import { inkForPattern, inkVars } from './ui/inks';
 import './App.css';
 
 export default function App() {
   const [audioReady, setAudioReady] = useState(false);
   const isPlaying = useStore(s => s.isPlaying);
   const playbackMode = useStore(s => s.playbackMode);
+  const patternOrder = useStore(s => s.patternOrder);
+  const activePatternId = useStore(s => s.activePatternId);
 
   useEffect(() => {
     if (!audioReady) return;
@@ -30,13 +33,18 @@ export default function App() {
     return <StartGate onReady={() => setAudioReady(true)} />;
   }
 
+  // The active pattern's ink re-inks the whole studio.
+  const ink = inkForPattern(patternOrder, activePatternId);
+
   return (
-    <div className="app-shell">
+    <div className="app-shell" style={inkVars(ink)}>
       <Transport />
       <PatternList />
-      <ChannelRack />
+      <main className="app-main">
+        <ChannelRack />
+        <PianoRoll />
+      </main>
       <Playlist />
-      <PianoRoll />
     </div>
   );
 }

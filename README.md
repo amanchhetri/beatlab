@@ -39,7 +39,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` and click **Tap to start** (browsers require a user gesture before the AudioContext can play).
+Open `http://localhost:5173` and click **Open the studio** (browsers require a user gesture before the AudioContext can play).
 
 ## Keyboard shortcuts
 

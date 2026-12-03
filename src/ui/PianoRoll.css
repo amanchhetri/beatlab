@@ -1,160 +1,255 @@
+/* The piano roll shares the channel rack's columns, so its steps sit
+   directly under the rack's steps (variables come from .app-main). */
 .piano-roll {
-  position: fixed;
-  top: 64px;
-  right: 0;
-  bottom: 0;
-  width: 580px;
-  background: var(--bg-shell);
-  border-left: 1px solid var(--border);
+  --keys-w: 44px;
+  flex: 1 1 0;
+  min-height: 188px;
+  display: grid;
+  grid-template-columns: calc(var(--mix-w) - var(--keys-w) - var(--row-gap)) minmax(0, 1fr);
+  column-gap: var(--row-gap);
+  margin: 0 var(--s5);
+  padding: var(--s3) 0 var(--s4);
+  border-top: var(--rule);
+}
+
+/* ---- Synth controls ---------------------------------------------- */
+
+.piano-roll__side {
   display: flex;
   flex-direction: column;
-  z-index: 30;
-  box-shadow: -16px 0 40px rgba(0, 0, 0, 0.5);
-  animation: piano-roll-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes piano-roll-in {
-  from {
-    transform: translateX(60px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-.piano-roll__header {
-  display: flex;
-  align-items: center;
-  padding: var(--space-3) var(--space-5);
-  border-bottom: 1px solid var(--border-soft);
-  background: linear-gradient(180deg, var(--bg-panel-raised) 0%, var(--bg-shell) 100%);
-}
-.piano-roll__header::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent-2);
-  box-shadow: 0 0 8px var(--accent-2-glow);
-  margin-right: var(--space-3);
+  gap: var(--s2);
+  padding-right: var(--s3);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .piano-roll__title {
-  flex: 1;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
+  margin-bottom: var(--s1);
+  font: 400 22px/1 var(--display);
   text-transform: uppercase;
-  color: var(--text-faint);
-}
-.piano-roll__title .accent {
-  color: var(--accent-2);
-}
-.piano-roll__title .muted {
-  color: var(--text-muted);
+  letter-spacing: 0.01em;
 }
 
-.piano-roll__close {
-  background: transparent;
-  border: 1px solid var(--border-soft);
-  color: var(--text-faint);
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-pill);
-  font-size: 18px;
-  display: flex;
+.piano-roll__field {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  gap: var(--s2);
 }
-.piano-roll__close:hover {
-  background: var(--bg-active);
-  border-color: var(--border);
-  color: var(--text);
+.piano-roll__field .caps {
+  font-size: 10px;
 }
 
-.piano-roll__body {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-2);
-  background:
-    linear-gradient(180deg, transparent 0%, var(--bg-canvas) 90%),
-    var(--bg-shell);
+.piano-roll__select {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 28px;
+  padding: 0 28px 0 var(--s2);
+  border: var(--rule-thin);
+  border-radius: 0;
+  background: var(--paper)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23111'/%3E%3C/svg%3E")
+    no-repeat right 8px center;
+  color: var(--black);
+  font: 800 11px/1 var(--ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.piano-roll__select:hover {
+  background-color: var(--cell);
+}
+
+.piano-roll__hint {
+  margin-top: auto;
+  color: var(--grey);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* ---- Grid -------------------------------------------------------- */
+
+.piano-roll__viewport {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The roll's height is set to a whole number of rows (PianoRoll.tsx). Its
+   scrollbar sits in the page margin, so the cells stay flush with the rack's steps. */
+.piano-roll__scroll {
+  --bar-w: 8px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: calc(var(--bar-w) * -2);
+  height: 100%;
+  padding-right: var(--bar-w);
+  overflow-y: scroll;
+  scroll-snap-type: y proximity;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.piano-roll__scroll::-webkit-scrollbar {
+  width: var(--bar-w);
+  height: var(--bar-w);
+}
+.piano-roll__scroll::-webkit-scrollbar-track {
+  background: var(--cell);
+}
+.piano-roll__scroll::-webkit-scrollbar-thumb {
+  background: var(--black);
+}
+.piano-roll__scroll::-webkit-scrollbar-corner {
+  background: var(--paper);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .piano-roll__scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--black) var(--cell);
+  }
 }
 
 .pr-row {
+  scroll-snap-align: start;
   display: grid;
-  grid-template-columns: 52px 1fr;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 1px;
-  transition: background 120ms ease;
+  grid-template-columns: var(--keys-w) minmax(0, 1fr);
+  column-gap: var(--row-gap);
+  height: 11px;
+  margin-bottom: 2px;
 }
-
-.pr-row.is-black {
-  background: rgba(0, 0, 0, 0.2);
+.pr-row:last-child {
+  margin-bottom: 0;
 }
 
 .pr-row__label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--text-dim);
-  text-align: right;
-  padding-right: 8px;
-  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 6px;
+  border: 1px solid var(--black);
+  background: var(--paper);
+  color: var(--black);
+  font: 700 8px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
 }
-
 .pr-row.is-black .pr-row__label {
-  color: var(--accent);
+  background: var(--black);
+  color: var(--paper);
+}
+.pr-row.is-c .pr-row__label {
+  font-weight: 800;
+  font-size: 9px;
 }
 
 .pr-row__cells {
   display: grid;
-  grid-template-columns: repeat(16, 1fr);
-  gap: 2px;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  column-gap: var(--cell-gap);
+}
+.pr-row__cells > :nth-child(4n + 1):not(:first-child) {
+  margin-left: var(--beat-gap);
 }
 
 .pr-cell {
-  height: 18px;
-  background: var(--bg-panel);
-  border: 0;
-  border-radius: var(--radius-xs);
+  min-width: 0;
   padding: 0;
-  transition: background 60ms ease;
+  border: 0;
+  border-radius: 0;
+  background: var(--cell);
+}
+.pr-row.is-black .pr-cell {
+  background: var(--cell-beat);
+}
+.pr-cell:hover:not(.has-note) {
+  box-shadow: inset 0 0 0 2px var(--black);
+}
+/* Outranks the black-key row tint, so a note is solid ink on every row. */
+.pr-row .pr-cell.has-note {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink-line);
+}
+/* The playhead darkens its whole column; notes keep their ink. */
+.pr-cell.is-playhead:not(.has-note) {
+  background: var(--playhead-col);
+}
+.pr-cell.has-note.is-playhead {
+  animation: step-strike 180ms var(--ease);
 }
 
-.pr-cell:hover {
-  background: var(--bg-active);
+@media (max-width: 1100px) {
+  .piano-roll {
+    margin: 0 var(--s3);
+  }
+  .piano-roll__scroll {
+    --bar-w: 6px;
+  }
 }
 
-.pr-cell.is-beat {
-  border-left: 1px solid rgba(0, 0, 0, 0.4);
+/* Short laptop screens: keep some of the roll above the playlist. */
+@media (max-height: 820px) and (min-width: 761px) {
+  .piano-roll {
+    min-height: 140px;
+  }
+  .pr-row {
+    height: 10px;
+  }
+  .piano-roll__side {
+    gap: var(--s2);
+  }
+  .piano-roll__hint {
+    display: none;
+  }
 }
 
-.pr-cell.has-note {
-  background: linear-gradient(135deg, var(--accent-2) 0%, #ff85c2 100%);
-  box-shadow:
-    0 0 6px var(--accent-2-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+/* Phones: controls on top, then a roll that scrolls both ways with pinned keys. */
+@media (max-width: 760px) {
+  .piano-roll {
+    display: block;
+    margin: 0;
+    padding: var(--s4) 0 var(--s4) var(--s4);
+  }
+  .piano-roll__side {
+    padding-right: var(--s4);
+    padding-bottom: var(--s3);
+  }
+  .piano-roll__hint {
+    max-width: none;
+  }
+  .piano-roll__scroll {
+    position: static;
+    height: 310px; /* twelve whole rows */
+    overflow: auto;
+    padding-right: var(--s4);
+  }
+  .pr-row {
+    grid-template-columns: var(--keys-w) 588px;
+    width: max-content;
+    height: 24px;
+  }
+  .pr-row__label {
+    border-width: 1.5px;
+    font-size: 10px;
+  }
+  .pr-row__label {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+  }
 }
 
-.pr-cell.is-playhead {
-  outline: 1px solid var(--accent);
-  outline-offset: -1px;
+/* The select's arrow is an image, so the dark theme needs its own. */
+:root[data-theme='dark'] .piano-roll__select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23f2f2ec'/%3E%3C/svg%3E");
 }
 
-.piano-roll__footer {
-  padding: 10px var(--space-5);
-  border-top: 1px solid var(--border-soft);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-  text-align: center;
-  background: var(--bg-shell);
+/* Piano keys keep their real colours on the dark sheet: naturals light, sharps dark. */
+:root[data-theme='dark'] .pr-row__label {
+  background: var(--black);
+  color: var(--paper);
+}
+:root[data-theme='dark'] .pr-row.is-black .pr-row__label {
+  background: var(--paper);
+  color: var(--black);
 }

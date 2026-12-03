@@ -135,18 +135,18 @@ export function ShareMenu() {
           {status.message}
         </span>
       )}
-      <button type="button" className="share-btn" disabled={busy} onClick={handleSave} title="Save .beatlab file">
+      <button type="button" className="btn" disabled={busy} onClick={handleSave} title="Save .beatlab file">
         Save
       </button>
-      <button type="button" className="share-btn" disabled={busy} onClick={handleLoadClick} title="Load .beatlab file">
+      <button type="button" className="btn" disabled={busy} onClick={handleLoadClick} title="Load .beatlab file">
         Load
       </button>
-      <button type="button" className="share-btn" disabled={busy} onClick={handleShareUrl} title="Copy share URL">
-        Share
+      <button type="button" className="btn" disabled={busy} onClick={handleShareUrl} title="Copy share URL">
+        Share link
       </button>
       <button
         type="button"
-        className="share-btn share-btn--primary"
+        className="btn btn--ink"
         disabled={busy}
         onClick={handleExportWav}
         title="Render the playlist to a WAV file"

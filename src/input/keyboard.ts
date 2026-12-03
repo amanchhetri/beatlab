@@ -2,6 +2,7 @@ import type { StoreApi, UseBoundStore } from 'zustand';
 import { audio } from '../audio/engine';
 import type { StoreState } from '../store/useStore';
 import { SYNTH_CHANNEL_ID } from '../store/defaults';
+import { emitHit } from '../lib/hits';
 
 /**
  * Keyboard piano layout starting at C4 (MIDI 60):
@@ -70,6 +71,7 @@ export function attachKeyboard(store: UseBoundStore<StoreApi<StoreState>>): () =
     if (key in SYNTH_KEYS) {
       const pitch = SYNTH_KEYS[key];
       audio.playSynth(pitch);
+      emitHit(SYNTH_CHANNEL_ID);
       const s = store.getState();
       if (s.recordArm && s.isPlaying) {
         s.captureLiveHit(SYNTH_CHANNEL_ID, pitch, 1);
@@ -81,6 +83,7 @@ export function attachKeyboard(store: UseBoundStore<StoreApi<StoreState>>): () =
     if (key in DRUM_KEYS) {
       const sampleId = DRUM_KEYS[key];
       audio.playDrum(sampleId);
+      emitHit(DRUM_CHANNEL_BY_SAMPLE[sampleId]);
       const s = store.getState();
       if (s.recordArm && s.isPlaying) {
         const channelId = DRUM_CHANNEL_BY_SAMPLE[sampleId];

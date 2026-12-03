@@ -1,73 +1,111 @@
 /* ------------------------------------------------------------------ *
- *  BeatLab — global design tokens
- *  Used by every component CSS file so the whole product shares one
- *  visual vocabulary.
+ *  BeatLab — Sleeve Duotone
+ *  Paper white, ink black, and one flat ink per pattern. The active
+ *  pattern's ink is exposed as --ink / --ink-fg / --ink-line and
+ *  re-inks the studio when the selection changes (see src/ui/inks.ts).
  * ------------------------------------------------------------------ */
 
+@font-face {
+  font-family: 'Anton';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/anton-400-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Anton';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/anton-400-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Hanken Grotesk';
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url('/fonts/hanken-grotesk-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Hanken Grotesk';
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url('/fonts/hanken-grotesk-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* The stock tokens are roles, named after the light sheet: --paper is the
+   ground and --black is whatever is printed on it. The dark theme swaps them. */
 :root {
-  /* Surfaces (deepest → most raised) */
-  --bg-canvas:        #07090f;
-  --bg-shell:         #0a0d14;
-  --bg-panel:         #0d111a;
-  --bg-panel-raised:  #131826;
-  --bg-input:         #161b27;
-  --bg-hover:         #1c2230;
-  --bg-active:        #232a3a;
+  color-scheme: light;
 
-  /* Borders */
-  --border-faint:   rgba(228, 230, 237, 0.05);
-  --border-soft:    rgba(228, 230, 237, 0.08);
-  --border:         rgba(228, 230, 237, 0.12);
-  --border-strong:  rgba(228, 230, 237, 0.18);
+  /* Stock */
+  --paper: #f7f7f5;
+  --cell: #e9e9e5;
+  --cell-beat: #d3d3ce;
+  --black: #111111;
+  --grey: #55554f;
 
-  /* Text */
-  --text-bright:  #f4f5fa;
-  --text:         #e4e6ed;
-  --text-muted:   #9aa1b3;
-  --text-faint:   #6b7280;
-  --text-dim:     #4a505c;
+  /* Active ink (overridden per pattern from App) */
+  --ink: #1c3fd0;
+  --ink-fg: #ffffff;
+  --ink-line: #1c3fd0;
 
-  /* Accents */
-  --accent:                #4ec5d4;   /* cyan — primary */
-  --accent-soft:           rgba(78, 197, 212, 0.12);
-  --accent-strong:         rgba(78, 197, 212, 0.32);
-  --accent-glow:           rgba(78, 197, 212, 0.55);
+  /* Fixed state colour for record and destructive actions. A cool crimson,
+     so it never matches a pattern ink (vermilion is the nearest). */
+  --rec: #b3002d;
+  --rec-fg: #ffffff;
 
-  --accent-2:              #e84caa;   /* magenta — synth + secondary */
-  --accent-2-soft:         rgba(232, 76, 170, 0.12);
-  --accent-2-strong:       rgba(232, 76, 170, 0.32);
-  --accent-2-glow:         rgba(232, 76, 170, 0.55);
+  /* The column the piano roll's playhead darkens */
+  --playhead-col: #a3a39d;
 
-  --accent-warm:           #f6c948;   /* solo / warning */
-  --accent-warm-soft:      rgba(246, 201, 72, 0.18);
-  --accent-error:          #e54b4b;
-  --accent-error-soft:     rgba(229, 75, 75, 0.2);
+  /* Type */
+  --display: 'Anton', 'Arial Narrow', sans-serif;
+  --ui: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* Fonts */
-  --font-display: 'Bricolage Grotesque', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono:    'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* Rules */
+  --rule: 3px solid var(--black);
+  --rule-thin: 2px solid var(--black);
 
-  /* Spacing scale (4px base) */
-  --space-1:  4px;
-  --space-2:  8px;
-  --space-3:  12px;
-  --space-4:  16px;
-  --space-5:  20px;
-  --space-6:  24px;
-  --space-8:  32px;
+  /* Space (4px base) */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
 
-  /* Radii */
-  --radius-xs:    2px;
-  --radius-sm:    4px;
-  --radius-md:    6px;
-  --radius-lg:    10px;
-  --radius-xl:    16px;
-  --radius-pill:  999px;
+  /* Motion */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --fast: 120ms;
+  --wipe: 320ms;
 
-  /* Shadows */
-  --shadow-glow-cyan:    0 0 18px rgba(78, 197, 212, 0.35);
-  --shadow-glow-magenta: 0 0 18px rgba(232, 76, 170, 0.35);
-  --shadow-lift:         0 12px 32px -8px rgba(0, 0, 0, 0.6);
+  --bar-h: 64px;
+  --col-w: 248px;
+}
+
+/* Dark theme: the same sleeve printed on black stock. The five inks keep their
+   flood colours; only their on-ground line colour lightens (see inks.ts). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: #121211;
+  --cell: #232321;
+  --cell-beat: #33332f;
+  --black: #f2f2ec;
+  --grey: #a9a9a0;
+
+  --ink-line: #7d97ff;
+
+  --rec: #ff5470;
+  --rec-fg: #111111;
+
+  --playhead-col: #5c5c56;
 }
 
 *,
@@ -82,56 +120,178 @@ body,
   margin: 0;
   padding: 0;
   height: 100%;
-  background: var(--bg-canvas);
-  color: var(--text);
+  background: var(--paper);
+  color: var(--black);
 }
 
 body {
-  font-family: var(--font-display);
+  font-family: var(--ui);
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1.4;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  caret-color: var(--ink-line);
 }
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--ink-fg);
+}
+
+/* Small bold capitals: the voice of every control and caption. */
+.caps {
+  font: 800 11px/1 var(--ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.num {
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* ---- Buttons ----------------------------------------------------- */
 
 button {
   font: inherit;
-  cursor: pointer;
   color: inherit;
+  cursor: pointer;
 }
 
-/* Utility: monospace */
-.mono {
-  font-family: var(--font-mono);
-  font-feature-settings: 'ss01', 'tnum';
-  letter-spacing: 0.02em;
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 36px;
+  padding: 0 var(--s3);
+  border: var(--rule-thin);
+  border-radius: 0;
+  background: transparent;
+  color: var(--black);
+  font: 800 11px/1 var(--ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.btn:hover:not(:disabled) {
+  background: var(--black);
+  color: var(--paper);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  color: var(--grey);
 }
 
-/* Custom scrollbars to match the surface palette (WebKit) */
+.btn--ink {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ink-fg);
+}
+.btn--ink:hover:not(:disabled) {
+  background: var(--black);
+  border-color: var(--black);
+  color: var(--paper);
+}
+
+/* ---- Range inputs ------------------------------------------------ */
+
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--cell-beat);
+}
+input[type='range']::-moz-range-track {
+  height: 4px;
+  background: var(--cell-beat);
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 0;
+  background: var(--black);
+}
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--black);
+}
+input[type='range']:hover::-webkit-slider-thumb {
+  background: var(--ink-line);
+}
+input[type='range']:hover::-moz-range-thumb {
+  background: var(--ink-line);
+}
+
+/* ---- Focus, scrollbars ------------------------------------------- */
+
+:focus-visible {
+  outline: 3px solid var(--ink-line);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--black) var(--cell);
+}
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--cell);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--bg-hover);
-  border-radius: var(--radius-pill);
-  border: 2px solid var(--bg-canvas);
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--bg-active);
+  background: var(--black);
 }
 
-/* Default range input baseline for any custom controls that fall back */
-input[type='range'] {
-  accent-color: var(--accent);
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-/* Focus ring — subtle, consistent */
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
