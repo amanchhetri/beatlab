@@ -1,7 +1,10 @@
 import type { SynthOptions } from 'tone';
 import type { RecursivePartial } from 'tone/build/esm/core/util/Interface';
 
-export type SynthPresetId = 'default' | 'bass' | 'lead' | 'pad' | 'pluck';
+import { SYNTH_PRESET_IDS as SHARED_PRESET_IDS, type SynthPresetId } from '../../shared/project';
+
+export type { SynthPresetId };
+export { MIN_CUTOFF, MAX_CUTOFF } from '../../shared/project';
 
 export type SynthPreset = {
   id: SynthPresetId;
@@ -12,7 +15,7 @@ export type SynthPreset = {
   reverbWet: number;
 };
 
-export const SYNTH_PRESETS: Record<SynthPresetId, SynthPreset> = {
+export const SYNTH_PRESETS = {
   default: {
     id: 'default',
     label: 'Saw',
@@ -68,8 +71,6 @@ export const SYNTH_PRESETS: Record<SynthPresetId, SynthPreset> = {
     reverbDecay: 1.0,
     reverbWet: 0.2,
   },
-};
+} satisfies Record<SynthPresetId, SynthPreset> as Record<SynthPresetId, SynthPreset>;
 
-export const SYNTH_PRESET_IDS: SynthPresetId[] = ['default', 'bass', 'lead', 'pad', 'pluck'];
-export const MIN_CUTOFF = 200;
-export const MAX_CUTOFF = 8000;
+export const SYNTH_PRESET_IDS: SynthPresetId[] = [...SHARED_PRESET_IDS];

@@ -6,6 +6,8 @@ import clap from '../assets/sounds/drums/clap.wav';
 import perc from '../assets/sounds/drums/perc.wav';
 import crash from '../assets/sounds/drums/crash.wav';
 
+import { DRUM_SAMPLE_IDS as SHARED_SAMPLE_IDS, type DrumSampleId } from '../../shared/project';
+
 export const DRUM_SAMPLES = {
   kick,
   snare,
@@ -14,16 +16,8 @@ export const DRUM_SAMPLES = {
   clap,
   perc,
   crash,
-} as const;
+} as const satisfies Record<DrumSampleId, string>;
 
-export type DrumSampleId = keyof typeof DRUM_SAMPLES;
+export type { DrumSampleId };
 
-export const DRUM_SAMPLE_IDS: DrumSampleId[] = [
-  'kick',
-  'snare',
-  'hat-closed',
-  'hat-open',
-  'clap',
-  'perc',
-  'crash',
-];
+export const DRUM_SAMPLE_IDS: DrumSampleId[] = [...SHARED_SAMPLE_IDS];
