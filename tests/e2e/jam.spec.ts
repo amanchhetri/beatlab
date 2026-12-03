@@ -130,6 +130,30 @@ test('starting a jam with the server down falls back to solo', async ({ page }) 
   await expect(kickCell(page, 2)).toHaveClass(/is-lit/);
 });
 
+test('a genre preset fills the pattern, and in a jam everyone gets it', async ({ browser }) => {
+  const a = await (await browser.newContext()).newPage();
+  await a.goto('/');
+  await openStudio(a);
+  await a.getByLabel('Genre preset').selectOption('house');
+  for (const step of [0, 4, 8, 12]) await expect(kickCell(a, step)).toHaveClass(/is-lit/);
+  await expect(kickCell(a, 2)).not.toHaveClass(/is-lit/);
+  await expect(a.locator('.transport-bpm')).toHaveValue('124');
+  await expect(a.locator('.channel-rack__pattern')).toHaveText('House');
+
+  await a.getByRole('button', { name: 'Start a jam' }).click();
+  await expect(strip(a).getByText('Live', { exact: true })).toBeVisible();
+  const b = await (await browser.newContext()).newPage();
+  await b.goto(a.url());
+  await openStudio(b);
+  await expect(kickCell(b, 4)).toHaveClass(/is-lit/);
+
+  await b.getByLabel('Genre preset').selectOption('drum-and-bass');
+  await expect(a.locator('.transport-bpm')).toHaveValue('174');
+  await expect(kickCell(a, 10)).toHaveClass(/is-lit/);
+  await expect(kickCell(a, 4)).not.toHaveClass(/is-lit/);
+  await expect(a.locator('.channel-rack__pattern')).toHaveText('Drum & bass');
+});
+
 test('pattern names are capped at 24 characters', async ({ page }) => {
   await page.goto('/');
   await openStudio(page);

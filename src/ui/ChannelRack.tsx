@@ -4,6 +4,7 @@ import { STEPS_PER_BAR } from '../store/types';
 import { audio } from '../audio/engine';
 import { emitHit, onHit } from '../lib/hits';
 import { loadDemoBeat } from '../lib/demo';
+import { GENRE_PRESETS, loadGenrePreset } from '../lib/genrePresets';
 import { CloseIcon } from './icons';
 import { reportFocus, usePeerMarks } from '../jam';
 import './ChannelRack.css';
@@ -60,6 +61,23 @@ export function ChannelRack() {
       <div className="channel-rack__header">
         <h1 className="channel-rack__pattern">{pattern.name}</h1>
         <p className="channel-rack__facts caps">16 steps · 4/4</p>
+        {/* Always shows its title: picking a genre is an action, not a setting that sticks. */}
+        <select
+          className="piano-roll__select channel-rack__presets"
+          aria-label="Genre preset"
+          title="Fill this pattern with a starting beat. Replaces its steps and notes, and sets the tempo."
+          value=""
+          onChange={e => loadGenrePreset(e.target.value)}
+        >
+          <option value="" disabled>
+            Genre presets
+          </option>
+          {GENRE_PRESETS.map(p => (
+            <option key={p.id} value={p.id}>
+              {p.name} · {p.bpm}
+            </option>
+          ))}
+        </select>
         {isEmpty ? (
           <p className="channel-rack__empty">
             <span>This pattern is empty. Click a step to place a hit, or</span>

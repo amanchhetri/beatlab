@@ -33,6 +33,7 @@ A complete beat-making loop (step sequencer, piano roll, arranger, mixer, live r
 - Piano roll for the synth, with 5 presets (Saw, Bass, Lead, Pad, Pluck), live cutoff and reverb.
 - Per-channel mixer: volume, mute, solo.
 - Pattern library: create, rename, duplicate, delete.
+- Genre presets: ten one-bar starting beats that fill the current pattern and set tempo and synth sound. Written for this kit; swing-heavy genres are approximations.
 - Playlist arranger: 4 lanes by 32 bars; drag patterns in, move, resize, delete blocks.
 - Pattern and Playlist playback modes, BPM, bar/step position readout.
 - Live record with 1/16 quantise.

@@ -26,6 +26,7 @@ Drum step sequencer + piano roll for a polyphonic synth + multi-lane playlist fo
 - **WAV export** — render your full arrangement to a deterministic 16-bit WAV file using Tone.js Offline
 - **Save / Load** — `.beatlab` project files (JSON, schema-versioned for forward compat)
 - **Shareable URL** — encode the whole project into a URL you can paste into any browser
+- **Genre presets** — ten one-bar starting points (boom bap, trap, house, techno, UK garage, drum & bass, reggaeton, afrobeats, lo-fi, synthwave) that fill the current pattern and set tempo and synth sound
 - **Autosave** — localStorage keeps your last session safe
 - **Jam rooms** — start a room, share the invite link, and edit the same beat together in real time (up to 8 people, no accounts)
 
