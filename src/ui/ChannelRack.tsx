@@ -5,6 +5,7 @@ import { audio } from '../audio/engine';
 import { emitHit, onHit } from '../lib/hits';
 import { loadDemoBeat } from '../lib/demo';
 import { CloseIcon } from './icons';
+import { reportFocus, usePeerMarks } from '../jam';
 import './ChannelRack.css';
 
 /** Computer-keyboard key that triggers each drum (see src/input/keyboard.ts). */
@@ -19,6 +20,7 @@ const DRUM_KEY: Record<string, string> = {
 };
 
 export function ChannelRack() {
+  const peerMark = usePeerMarks();
   const channels = useStore(s => s.channels);
   const mixer = useStore(s => s.mixer);
   const activePatternId = useStore(s => s.activePatternId);
@@ -73,7 +75,7 @@ export function ChannelRack() {
         )}
       </div>
 
-      <div className="channel-rack__grid">
+      <div className="channel-rack__grid" onPointerLeave={() => reportFocus(null)}>
         <div className="rack-head" aria-hidden="true">
           <div className="rack-row__steps">
             {Array.from({ length: STEPS_PER_BAR }, (_, i) => (
@@ -179,10 +181,16 @@ export function ChannelRack() {
                 {Array.from({ length: STEPS_PER_BAR }, (_, i) => {
                   const lit = litAt(i);
                   const onPlayhead = showPlayhead && position.step === i;
+                  const mark = peerMark(`rack:${activePatternId}:${ch.id}:${i}`);
+                  const focusHere = () =>
+                    reportFocus({ view: 'rack', patternId: activePatternId, channelId: ch.id, step: i });
                   return (
                     <button
                       key={i}
                       type="button"
+                      style={mark.style}
+                      onPointerEnter={focusHere}
+                      onFocus={focusHere}
                       aria-label={`${ch.name} step ${i + 1}`}
                       aria-pressed={lit}
                       title={isSynth ? 'Edit notes in the piano roll' : undefined}
@@ -192,6 +200,7 @@ export function ChannelRack() {
                         i % 4 === 0 ? 'is-beat' : '',
                         onPlayhead ? 'is-playhead' : '',
                         isSynth ? 'is-synth' : '',
+                        mark.className,
                       ]
                         .filter(Boolean)
                         .join(' ')}

@@ -1,4 +1,5 @@
 import type { ProjectAction } from '../../shared/actions';
+import type { Project } from '../../shared/project';
 import { ROOM_ID_RE, type ClientMessage, type Focus, type ServerMessage } from '../../shared/protocol';
 import { loadSavedProject, saveProjectNow, setPersistenceSuspended } from '../store/persistence';
 import { replaceProject, useStore } from '../store/singleton';
@@ -14,8 +15,8 @@ type Deps = {
   /** The jam server's base address (ws:// or wss://). Empty or undefined turns jam rooms off. */
   url: string | undefined;
   WebSocketCtor?: typeof WebSocket;
-  /** Called for each edit someone else made, after it is applied. */
-  onRemoteAct?: (peerId: string, action: ProjectAction) => void;
+  /** Called for each edit someone else made, after it is applied. `before` is the project just before it. */
+  onRemoteAct?: (peerId: string, action: ProjectAction, before: Project) => void;
 };
 
 const ROOM_ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -98,7 +99,7 @@ export function createJamSession(deps: Deps) {
     return new JamSync({
       send: message => connection?.send(message),
       onView: project => setProject(useStore, project),
-      onRemoteAct: (from, action) => deps.onRemoteAct?.(from, action),
+      onRemoteAct: (from, action, before) => deps.onRemoteAct?.(from, action, before),
     });
   }
 

@@ -1,0 +1,53 @@
+/* Jam rooms: where the others are (an outline) and what they just changed (a flash).
+   Both are drawn inside the cell with pseudo-elements, so nothing shifts. */
+.has-peer,
+.peer-flash {
+  position: relative;
+  --peer: var(--peer-light);
+  --flash: var(--flash-light);
+}
+:root[data-theme='dark'] .has-peer,
+:root[data-theme='dark'] .peer-flash {
+  --peer: var(--peer-dark);
+  --flash: var(--flash-dark);
+}
+
+.has-peer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 3px solid var(--peer);
+  pointer-events: none;
+}
+
+.peer-flash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--flash);
+  pointer-events: none;
+  animation: peer-flash 600ms ease-out both;
+}
+@keyframes peer-flash {
+  from { opacity: 0.9; }
+  to { opacity: 0; }
+}
+
+/* In the playlist the marks are their own boxes, one bar wide, laid over the lane. */
+.playlist__peer.has-peer,
+.playlist__peer.peer-flash,
+.playlist__peer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peer-flash::before {
+    display: none;
+  }
+}

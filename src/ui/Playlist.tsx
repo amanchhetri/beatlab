@@ -5,6 +5,7 @@ import { PLAYLIST_LANES, TOTAL_PLAYLIST_BARS } from '../store/types';
 import type { PlaylistBlock } from '../store/types';
 import { PATTERN_DRAG_MIME } from './PatternList';
 import { inkForPattern } from './inks';
+import { reportFocus, usePeerMarks } from '../jam';
 import './Playlist.css';
 
 const BLOCK_DRAG_MIME = 'text/x-block-id';
@@ -24,6 +25,7 @@ function nextFreeSlot(playlist: PlaylistBlock[]): { lane: number; bar: number } 
 }
 
 export function Playlist() {
+  const peerMark = usePeerMarks();
   const playlist = useStore(s => s.playlist);
   const patterns = useStore(s => s.patterns);
   const patternOrder = useStore(s => s.patternOrder);
@@ -161,7 +163,7 @@ export function Playlist() {
               ))}
             </div>
 
-            <div className="playlist__lanes">
+            <div className="playlist__lanes" onPointerLeave={() => reportFocus(null)}>
               {Array.from({ length: PLAYLIST_LANES }, (_, lane) => (
                 <div
                   key={lane}
@@ -172,7 +174,25 @@ export function Playlist() {
                   }}
                   onDrop={e => handleDrop(e, lane)}
                   onClick={() => setSelectedId(null)}
+                  onPointerMove={e => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    if (rect.width <= 0) return;
+                    const bar = Math.floor(((e.clientX - rect.left) / rect.width) * TOTAL_PLAYLIST_BARS);
+                    reportFocus({ view: 'playlist', lane, bar: Math.max(0, Math.min(TOTAL_PLAYLIST_BARS - 1, bar)) });
+                  }}
                 >
+                  {Array.from({ length: TOTAL_PLAYLIST_BARS }, (_, bar) => {
+                    const mark = peerMark(`playlist:${lane}:${bar}`);
+                    if (!mark.className) return null;
+                    return (
+                      <div
+                        key={`peer-${bar}`}
+                        className={`playlist__peer ${mark.className}`}
+                        style={{ ...mark.style, left: pct(bar), width: pct(1) }}
+                        aria-hidden="true"
+                      />
+                    );
+                  })}
                   {playlist
                     .filter(b => b.lane === lane)
                     .map(b => {

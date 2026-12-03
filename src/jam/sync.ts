@@ -8,8 +8,8 @@ type Options = {
   send: (message: ClientMessage) => void;
   /** Called with the project to show whenever it changes. */
   onView: (project: Project) => void;
-  /** Called for edits made by someone else, after they are applied. */
-  onRemoteAct?: (from: string, action: ProjectAction) => void;
+  /** Called for edits made by someone else, after they are applied. `before` is the server's project just before the edit. */
+  onRemoteAct?: (from: string, action: ProjectAction, before: Project) => void;
 };
 
 /**
@@ -83,12 +83,13 @@ export class JamSync {
       return;
     }
 
-    this.confirmedProject = applyAction(this.confirmed, msg.action);
+    const before = this.confirmed;
+    this.confirmedProject = applyAction(before, msg.action);
     if (msg.from === myId) {
       this.pending = this.pending.filter(p => p.opId !== msg.opId);
     }
     this.refresh();
-    if (msg.from !== myId) this.opts.onRemoteAct?.(msg.from, msg.action);
+    if (msg.from !== myId) this.opts.onRemoteAct?.(msg.from, msg.action, before);
   }
 
   private trySend(entry: Pending): void {

@@ -11,6 +11,7 @@ import { Playlist } from './ui/Playlist';
 import { JamStrip } from './ui/JamControl';
 import { inkForPattern, inkVars } from './ui/inks';
 import './App.css';
+import './ui/presence.css';
 
 export default function App() {
   const [audioReady, setAudioReady] = useState(false);

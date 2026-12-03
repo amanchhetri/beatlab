@@ -45,6 +45,13 @@ test('two people edit the same beat', async ({ browser }) => {
   await snareCell(a, 8).click(); // A edits, B sees it
   await expect(snareCell(b, 8)).toHaveClass(/is-lit/);
 
+  // B rests on kick step 6: A sees B's outline there, and it goes when B moves off the rack.
+  await kickCell(b, 6).hover();
+  await expect(kickCell(a, 6)).toHaveClass(/has-peer/);
+  await expect(kickCell(b, 6)).not.toHaveClass(/has-peer/);
+  await b.locator('.transport-brand').hover();
+  await expect(kickCell(a, 6)).not.toHaveClass(/has-peer/);
+
   // Tempo is part of the beat.
   await a.locator('.transport-bpm').fill('97');
   await expect(b.locator('.transport-bpm')).toHaveValue('97');

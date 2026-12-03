@@ -4,6 +4,7 @@ import { STEPS_PER_BAR } from '../store/types';
 import { audio } from '../audio/engine';
 import { emitHit } from '../lib/hits';
 import { MIN_CUTOFF, MAX_CUTOFF, SYNTH_PRESETS, SYNTH_PRESET_IDS, type SynthPresetId } from '../audio/presets';
+import { reportFocus, usePeerMarks } from '../jam';
 import './PianoRoll.css';
 
 const LOW_MIDI = 48; // C3
@@ -26,6 +27,7 @@ for (let p = HIGH_MIDI; p >= LOW_MIDI; p--) PITCHES.push(p);
 
 /** The synth's piano roll. Always on screen under the channel rack. */
 export function PianoRoll() {
+  const peerMark = usePeerMarks();
   const selectedChannelId = useStore(s => s.selectedSynthChannelId);
   const activePatternId = useStore(s => s.activePatternId);
   const patterns = useStore(s => s.patterns);
@@ -166,7 +168,7 @@ export function PianoRoll() {
       </div>
 
       <div className="piano-roll__viewport" ref={viewportRef}>
-      <div className="piano-roll__scroll" ref={scrollRef}>
+      <div className="piano-roll__scroll" ref={scrollRef} onPointerLeave={() => reportFocus(null)}>
         {PITCHES.map(p => (
           <div
             key={p}
@@ -178,10 +180,15 @@ export function PianoRoll() {
               {Array.from({ length: STEPS_PER_BAR }, (_, s) => {
                 const noteAtCell = notes.find(n => n.step === s && n.pitch === p);
                 const onPlayhead = showPlayhead && position.step === s;
+                const mark = peerMark(`roll:${activePatternId}:${p}:${s}`);
+                const focusHere = () => reportFocus({ view: 'roll', patternId: activePatternId, pitch: p, step: s });
                 return (
                   <button
                     key={s}
                     type="button"
+                    style={mark.style}
+                    onPointerEnter={focusHere}
+                    onFocus={focusHere}
                     aria-label={`${midiToLabel(p)} step ${s + 1}`}
                     aria-pressed={!!noteAtCell}
                     className={[
@@ -189,6 +196,7 @@ export function PianoRoll() {
                       noteAtCell ? 'has-note' : '',
                       s % 4 === 0 ? 'is-beat' : '',
                       onPlayhead ? 'is-playhead' : '',
+                      mark.className,
                     ]
                       .filter(Boolean)
                       .join(' ')}
