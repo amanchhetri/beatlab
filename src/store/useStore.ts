@@ -1,10 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import {
   DEFAULT_MIXER_SETTINGS,
-  MAX_BPM,
-  MIN_BPM,
-  TOTAL_PLAYLIST_BARS,
-  PLAYLIST_LANES,
   type BlockId,
   type Channel,
   type ChannelId,
@@ -15,12 +11,12 @@ import {
   type PatternId,
   type PlaybackMode,
   type PlaylistBlock,
-  type SynthChannel,
+  type Project,
   type TransportPosition,
 } from './types';
 import { DEFAULT_CHANNELS, defaultMixer, emptyPattern } from './defaults';
 import type { SynthPresetId } from '../audio/presets';
-import { MAX_CUTOFF, MIN_CUTOFF, SYNTH_PRESETS } from '../audio/presets';
+import { applyAction, type ProjectAction } from '../../shared/actions';
 
 function newId(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
@@ -30,20 +26,15 @@ function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n));
 }
 
-function snapBar(bar: number): number {
-  return clamp(Math.round(bar), 0, TOTAL_PLAYLIST_BARS - 1);
-}
-
-function snapLane(lane: number): number {
-  return clamp(Math.round(lane), 0, PLAYLIST_LANES - 1);
-}
-
 export type ProjectSlice = {
   channels: Channel[];
   patterns: Record<PatternId, Pattern>;
   patternOrder: PatternId[];
   playlist: PlaylistBlock[];
   mixer: Record<ChannelId, MixerSettings>;
+
+  /** Every project edit goes through here; the methods below only build actions. */
+  dispatch: (action: ProjectAction) => void;
 
   toggleStep: (patternId: PatternId, channelId: ChannelId, stepIndex: number) => void;
   addNote: (patternId: PatternId, channelId: ChannelId, note: Omit<Note, 'id'>) => NoteId;
@@ -94,17 +85,7 @@ export type UiSlice = {
 
 export type StoreState = ProjectSlice & TransportSlice & UiSlice;
 
-function deepClonePattern(pattern: Pattern, newId: PatternId, newName: string): Pattern {
-  const drumGrid: Record<ChannelId, boolean[]> = {};
-  const notes: Record<ChannelId, Note[]> = {};
-  for (const [chId, row] of Object.entries(pattern.drumGrid)) {
-    drumGrid[chId] = [...row];
-  }
-  for (const [chId, list] of Object.entries(pattern.notes)) {
-    notes[chId] = list.map(n => ({ ...n }));
-  }
-  return { id: newId, name: newName, drumGrid, notes };
-}
+export type BoundStore = UseBoundStore<StoreApi<StoreState>>;
 
 export type StoreSeed = {
   channels: Channel[];
@@ -115,8 +96,56 @@ export type StoreSeed = {
   mixer?: Record<ChannelId, MixerSettings>;
 };
 
-export function createStore(seed?: StoreSeed): UseBoundStore<StoreApi<StoreState>> {
-  return create<StoreState>((set, get) => {
+type ActionSink = (action: ProjectAction) => void;
+
+// Where a store's edits go when it is in a jam room. Kept outside store state:
+// it is plumbing, not something the UI should re-render on.
+const sinks = new WeakMap<object, ActionSink>();
+
+/**
+ * Send this store's project edits to `sink` instead of applying them here
+ * (a jam room applies them once the server has ordered them). `null` goes back
+ * to applying edits locally.
+ */
+export function routeActions(store: BoundStore, sink: ActionSink | null): void {
+  if (sink) sinks.set(store, sink);
+  else sinks.delete(store);
+}
+
+/** The shared part of the store: what a jam room syncs and a .beatlab file holds. */
+export function getProject(store: BoundStore): Project {
+  const s = store.getState();
+  return {
+    channels: s.channels,
+    patterns: s.patterns,
+    patternOrder: s.patternOrder,
+    playlist: s.playlist,
+    mixer: s.mixer,
+    bpm: s.bpm,
+  };
+}
+
+/**
+ * Replace the project data, leaving transport and UI state alone. If the
+ * pattern this person had active no longer exists (someone deleted it), fall
+ * back to the first pattern.
+ */
+export function setProject(store: BoundStore, project: Project): void {
+  const current = store.getState();
+  const activeGone = !Object.hasOwn(project.patterns, current.activePatternId);
+  store.setState({
+    channels: project.channels,
+    patterns: project.patterns,
+    patternOrder: project.patternOrder,
+    playlist: project.playlist,
+    mixer: project.mixer,
+    bpm: project.bpm,
+    ...(activeGone ? { activePatternId: project.patternOrder[0] } : {}),
+  });
+}
+
+export function createStore(seed?: StoreSeed): BoundStore {
+  const store: BoundStore = create<StoreState>((set, get) => {
     const seeded = seed ?? null;
     let channels: Channel[];
     let patterns: Record<PatternId, Pattern>;
@@ -149,6 +178,17 @@ export function createStore(seed?: StoreSeed): UseBoundStore<StoreApi<StoreState
 
     const activePatternId = patternOrder[0];
 
+    function dispatch(action: ProjectAction): void {
+      const sink = sinks.get(store);
+      if (sink) {
+        sink(action);
+        return;
+      }
+      const before = getProject(store);
+      const after = applyAction(before, action);
+      if (after !== before) setProject(store, after);
+    }
+
     return {
       channels,
       patterns,
@@ -166,298 +206,125 @@ export function createStore(seed?: StoreSeed): UseBoundStore<StoreApi<StoreState
       selectedSynthChannelId: null,
       pianoRollOpen: false,
 
+      dispatch,
+
       toggleStep(patternId, channelId, stepIndex) {
-        const pattern = get().patterns[patternId];
-        if (!pattern || !pattern.drumGrid[channelId]) return;
-        const row = pattern.drumGrid[channelId].slice();
-        row[stepIndex] = !row[stepIndex];
-        set({
-          patterns: {
-            ...get().patterns,
-            [patternId]: {
-              ...pattern,
-              drumGrid: { ...pattern.drumGrid, [channelId]: row },
-            },
-          },
-        });
+        const row = get().patterns[patternId]?.drumGrid[channelId];
+        if (!row) return;
+        dispatch({ type: 'setStep', patternId, channelId, step: stepIndex, on: !row[stepIndex] });
       },
 
       addNote(patternId, channelId, note) {
-        const pattern = get().patterns[patternId];
-        if (!pattern) return '';
+        if (!get().patterns[patternId]) return '';
         const id = newId('note');
-        const list = pattern.notes[channelId] ?? [];
-        set({
-          patterns: {
-            ...get().patterns,
-            [patternId]: {
-              ...pattern,
-              notes: { ...pattern.notes, [channelId]: [...list, { id, ...note }] },
-            },
-          },
-        });
+        dispatch({ type: 'addNote', patternId, channelId, note: { id, ...note } });
         return id;
       },
 
       removeNote(patternId, channelId, noteId) {
-        const pattern = get().patterns[patternId];
-        if (!pattern) return;
-        const list = pattern.notes[channelId] ?? [];
-        set({
-          patterns: {
-            ...get().patterns,
-            [patternId]: {
-              ...pattern,
-              notes: { ...pattern.notes, [channelId]: list.filter(n => n.id !== noteId) },
-            },
-          },
-        });
+        dispatch({ type: 'removeNote', patternId, channelId, noteId });
       },
 
       updateNote(patternId, channelId, noteId, partial) {
-        const pattern = get().patterns[patternId];
-        if (!pattern) return;
-        const list = pattern.notes[channelId] ?? [];
-        set({
-          patterns: {
-            ...get().patterns,
-            [patternId]: {
-              ...pattern,
-              notes: {
-                ...pattern.notes,
-                [channelId]: list.map(n => (n.id === noteId ? { ...n, ...partial } : n)),
-              },
-            },
-          },
-        });
+        dispatch({ type: 'updateNote', patternId, channelId, noteId, partial });
       },
 
       createPattern(name) {
         const id = newId('pat');
-        const order = get().patternOrder;
-        const finalName = name ?? `Pattern ${order.length + 1}`;
-        const pattern = emptyPattern(id, finalName, get().channels);
-        set({
-          patterns: { ...get().patterns, [id]: pattern },
-          patternOrder: [...order, id],
-        });
+        dispatch({ type: 'createPattern', id, name: name ?? `Pattern ${get().patternOrder.length + 1}` });
         return id;
       },
 
       renamePattern(patternId, name) {
-        const pattern = get().patterns[patternId];
-        if (!pattern) return;
-        set({
-          patterns: { ...get().patterns, [patternId]: { ...pattern, name } },
-        });
+        dispatch({ type: 'renamePattern', patternId, name });
       },
 
       duplicatePattern(patternId) {
-        const src = get().patterns[patternId];
-        if (!src) return '';
-        const id = newId('pat');
-        const copy = deepClonePattern(src, id, `${src.name} (copy)`);
-        const order = get().patternOrder;
-        const srcIndex = order.indexOf(patternId);
-        const newOrder = [...order];
-        newOrder.splice(srcIndex + 1, 0, id);
-        set({
-          patterns: { ...get().patterns, [id]: copy },
-          patternOrder: newOrder,
-        });
-        return id;
+        if (!get().patterns[patternId]) return '';
+        const newPatternId = newId('pat');
+        dispatch({ type: 'duplicatePattern', patternId, newId: newPatternId });
+        return newPatternId;
       },
 
       deletePattern(patternId) {
-        const order = get().patternOrder;
         if (!get().patterns[patternId]) return;
-
-        // Deleting the only remaining pattern → replace it with a fresh empty one
-        // so the user can "wipe and restart" without ending up in a stateless app.
-        if (order.length <= 1) {
-          const freshId = newId('pat');
-          const fresh = emptyPattern(freshId, 'Pattern 1', get().channels);
-          set({
-            patterns: { [freshId]: fresh },
-            patternOrder: [freshId],
-            playlist: get().playlist.filter(b => b.patternId !== patternId),
-            activePatternId: freshId,
-          });
-          return;
-        }
-
-        const newOrder = order.filter(id => id !== patternId);
-        const { [patternId]: _removed, ...rest } = get().patterns;
-        const newPlaylist = get().playlist.filter(b => b.patternId !== patternId);
-        const wasActive = get().activePatternId === patternId;
-        set({
-          patterns: rest,
-          patternOrder: newOrder,
-          playlist: newPlaylist,
-          activePatternId: wasActive ? newOrder[0] : get().activePatternId,
-        });
+        // freshId is only used if this is the last pattern: the project then
+        // gets a new empty one, so "wipe and restart" never leaves it empty.
+        dispatch({ type: 'deletePattern', patternId, freshId: newId('pat') });
       },
 
       clearChannel(patternId, channelId) {
-        const pattern = get().patterns[patternId];
-        if (!pattern) return;
-        const channel = get().channels.find(c => c.id === channelId);
-        if (!channel) return;
-        if (channel.type === 'drum') {
-          if (!pattern.drumGrid[channelId]) return;
-          set({
-            patterns: {
-              ...get().patterns,
-              [patternId]: {
-                ...pattern,
-                drumGrid: {
-                  ...pattern.drumGrid,
-                  [channelId]: new Array(pattern.drumGrid[channelId].length).fill(false),
-                },
-              },
-            },
-          });
-        } else {
-          set({
-            patterns: {
-              ...get().patterns,
-              [patternId]: {
-                ...pattern,
-                notes: { ...pattern.notes, [channelId]: [] },
-              },
-            },
-          });
-        }
+        dispatch({ type: 'clearChannel', patternId, channelId });
       },
 
       setChannelVolume(channelId, volume) {
-        const current = get().mixer[channelId];
-        if (!current) return;
-        const safe = clamp(volume, 0, 1);
-        if (current.volume === safe) return;
-        set({ mixer: { ...get().mixer, [channelId]: { ...current, volume: safe } } });
+        dispatch({ type: 'setChannelVolume', channelId, volume });
       },
 
       toggleChannelMute(channelId) {
         const current = get().mixer[channelId];
         if (!current) return;
-        set({ mixer: { ...get().mixer, [channelId]: { ...current, muted: !current.muted } } });
+        dispatch({ type: 'setChannelMute', channelId, muted: !current.muted });
       },
 
       toggleChannelSolo(channelId) {
         const current = get().mixer[channelId];
         if (!current) return;
-        set({ mixer: { ...get().mixer, [channelId]: { ...current, soloed: !current.soloed } } });
+        dispatch({ type: 'setChannelSolo', channelId, soloed: !current.soloed });
       },
 
       setSynthPreset(channelId, presetId) {
-        const channels = get().channels;
-        const channel = channels.find(c => c.id === channelId);
-        if (!channel || channel.type !== 'synth') return;
-        if (!SYNTH_PRESETS[presetId]) return;
-        // Switching presets resets the per-channel cutoff/reverbWet overrides
-        // so the new preset's defaults take effect cleanly.
-        const updated: SynthChannel = {
-          ...channel,
-          presetId,
-          cutoff: undefined,
-          reverbWet: undefined,
-        };
-        set({ channels: channels.map(c => (c.id === channelId ? updated : c)) });
+        dispatch({ type: 'setSynthPreset', channelId, presetId });
       },
 
       setSynthCutoff(channelId, cutoff) {
-        const channels = get().channels;
-        const channel = channels.find(c => c.id === channelId);
-        if (!channel || channel.type !== 'synth') return;
-        const safe = clamp(Math.round(cutoff), MIN_CUTOFF, MAX_CUTOFF);
-        const updated: SynthChannel = { ...channel, cutoff: safe };
-        set({ channels: channels.map(c => (c.id === channelId ? updated : c)) });
+        dispatch({ type: 'setSynthCutoff', channelId, cutoff });
       },
 
       setSynthReverbWet(channelId, wet) {
-        const channels = get().channels;
-        const channel = channels.find(c => c.id === channelId);
-        if (!channel || channel.type !== 'synth') return;
-        const safe = clamp(wet, 0, 1);
-        const updated: SynthChannel = { ...channel, reverbWet: safe };
-        set({ channels: channels.map(c => (c.id === channelId ? updated : c)) });
+        dispatch({ type: 'setSynthReverbWet', channelId, wet });
       },
 
       addPlaylistBlock(patternId, lane, startBar) {
         const id = newId('blk');
-        set({
-          playlist: [
-            ...get().playlist,
-            {
-              id,
-              patternId,
-              lane: snapLane(lane),
-              startBar: snapBar(startBar),
-              lengthBars: 1,
-            },
-          ],
-        });
+        dispatch({ type: 'addPlaylistBlock', id, patternId, lane, startBar });
         return id;
       },
 
       movePlaylistBlock(blockId, lane, startBar) {
-        set({
-          playlist: get().playlist.map(b =>
-            b.id === blockId ? { ...b, lane: snapLane(lane), startBar: snapBar(startBar) } : b
-          ),
-        });
+        dispatch({ type: 'movePlaylistBlock', blockId, lane, startBar });
       },
 
       resizePlaylistBlock(blockId, lengthBars) {
-        const safe = Math.max(1, Math.round(lengthBars));
-        set({
-          playlist: get().playlist.map(b => (b.id === blockId ? { ...b, lengthBars: safe } : b)),
-        });
+        dispatch({ type: 'resizePlaylistBlock', blockId, lengthBars });
       },
 
       deletePlaylistBlock(blockId) {
-        set({ playlist: get().playlist.filter(b => b.id !== blockId) });
+        dispatch({ type: 'deletePlaylistBlock', blockId });
       },
 
       captureLiveHit(channelId, pitch, velocity = 1) {
-        const { activePatternId, position, patterns, channels } = get();
-        const pattern = patterns[activePatternId];
+        // Resolve "what I just played" into a concrete edit here, using this
+        // person's own playhead, so everyone else applies the same thing.
+        const { activePatternId: patternId, position, patterns: all, channels: chans } = get();
+        const pattern = all[patternId];
         if (!pattern) return;
-        const channel = channels.find(c => c.id === channelId);
+        const channel = chans.find(c => c.id === channelId);
         if (!channel) return;
         const step = clamp(Math.round(position.step), 0, 15);
 
         if (channel.type === 'drum' && pattern.drumGrid[channelId]) {
-          if (pattern.drumGrid[channelId][step]) return; // idempotent — never toggles off
-          const row = pattern.drumGrid[channelId].slice();
-          row[step] = true;
-          set({
-            patterns: {
-              ...patterns,
-              [activePatternId]: {
-                ...pattern,
-                drumGrid: { ...pattern.drumGrid, [channelId]: row },
-              },
-            },
-          });
+          if (pattern.drumGrid[channelId][step]) return; // never toggles a hit off
+          dispatch({ type: 'setStep', patternId, channelId, step, on: true });
           return;
         }
 
         if (channel.type === 'synth' && typeof pitch === 'number') {
-          const id = newId('note');
-          const list = pattern.notes[channelId] ?? [];
-          set({
-            patterns: {
-              ...patterns,
-              [activePatternId]: {
-                ...pattern,
-                notes: {
-                  ...pattern.notes,
-                  [channelId]: [...list, { id, step, pitch, length: 1, velocity }],
-                },
-              },
-            },
+          dispatch({
+            type: 'addNote',
+            patternId,
+            channelId,
+            note: { id: newId('note'), step, pitch, length: 1, velocity },
           });
         }
       },
@@ -470,8 +337,8 @@ export function createStore(seed?: StoreSeed): UseBoundStore<StoreApi<StoreState
         set({ isPlaying: false, position: { bar: 0, step: 0 } });
       },
 
-      setBpm(bpm) {
-        set({ bpm: clamp(Math.round(bpm), MIN_BPM, MAX_BPM) });
+      setBpm(nextBpm) {
+        dispatch({ type: 'setBpm', bpm: nextBpm });
       },
 
       setPlaybackMode(mode) {
@@ -500,9 +367,10 @@ export function createStore(seed?: StoreSeed): UseBoundStore<StoreApi<StoreState
       },
     };
   });
+  return store;
 }
 
-export function createFreshStore(): UseBoundStore<StoreApi<StoreState>> {
+export function createFreshStore(): BoundStore {
   return createStore();
 }
 
