@@ -95,6 +95,74 @@ export function cleanNote(input: unknown): Note | null {
   return { id: n.id, step: n.step, pitch: n.pitch, length: n.length, velocity: clamp(n.velocity, 0, 1) };
 }
 
+const ACTION_FIELDS: Record<ProjectAction['type'], readonly string[]> = {
+  setStep: ['patternId', 'channelId', 'step', 'on'],
+  addNote: ['patternId', 'channelId', 'note'],
+  removeNote: ['patternId', 'channelId', 'noteId'],
+  updateNote: ['patternId', 'channelId', 'noteId', 'partial'],
+  createPattern: ['id', 'name'],
+  renamePattern: ['patternId', 'name'],
+  duplicatePattern: ['patternId', 'newId'],
+  deletePattern: ['patternId', 'freshId'],
+  clearChannel: ['patternId', 'channelId'],
+  addPlaylistBlock: ['id', 'patternId', 'lane', 'startBar'],
+  movePlaylistBlock: ['blockId', 'lane', 'startBar'],
+  resizePlaylistBlock: ['blockId', 'lengthBars'],
+  deletePlaylistBlock: ['blockId'],
+  setChannelVolume: ['channelId', 'volume'],
+  setChannelMute: ['channelId', 'muted'],
+  setChannelSolo: ['channelId', 'soloed'],
+  setSynthPreset: ['channelId', 'presetId'],
+  setSynthCutoff: ['channelId', 'cutoff'],
+  setSynthReverbWet: ['channelId', 'wet'],
+  setBpm: ['bpm'],
+};
+
+const NOTE_PARTIAL_FIELDS = ['step', 'pitch', 'length', 'velocity'] as const;
+
+/**
+ * A copy of an action holding only the fields its type defines, with nested
+ * values cleaned (a note, a note partial, a pattern name). The room server
+ * relays this instead of what a client sent, so nothing but the edit itself
+ * travels between people. Null for anything that is not a known action.
+ *
+ * This does not decide whether the action is valid for a given project;
+ * applyAction does. An action that applyAction accepted keeps its effect.
+ */
+export function normalizeAction(action: unknown): ProjectAction | null {
+  if (!action || typeof action !== 'object' || Array.isArray(action)) return null;
+  const a = action as Record<string, unknown>;
+  if (typeof a.type !== 'string' || !Object.hasOwn(ACTION_FIELDS, a.type)) return null;
+
+  const out: Record<string, unknown> = { type: a.type };
+  for (const field of ACTION_FIELDS[a.type as ProjectAction['type']]) {
+    const value = a[field];
+    if (field === 'note') {
+      const note = cleanNote(value);
+      if (!note) return null;
+      out.note = note;
+    } else if (field === 'partial') {
+      if (!value || typeof value !== 'object') return null;
+      const partial: Record<string, number> = {};
+      for (const key of NOTE_PARTIAL_FIELDS) {
+        const n = (value as Record<string, unknown>)[key];
+        if (isFiniteNumber(n)) partial[key] = n;
+      }
+      out.partial = partial;
+    } else if (field === 'name') {
+      const name = cleanPatternName(value);
+      if (!name) return null;
+      out.name = name;
+    } else if (typeof value === 'string' || typeof value === 'boolean' || isFiniteNumber(value)) {
+      // Everything else is an id, a number or a flag. Ids are at most 64 characters when valid.
+      out[field] = typeof value === 'string' ? value.slice(0, 64) : value;
+    } else {
+      return null;
+    }
+  }
+  return out as ProjectAction;
+}
+
 function withPattern(project: Project, pattern: Pattern): Project {
   return { ...project, patterns: { ...project.patterns, [pattern.id]: pattern } };
 }

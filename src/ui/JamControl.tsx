@@ -87,8 +87,6 @@ export function JamStrip() {
   }, [status, roomId]);
 
   if (!jamEnabled || status === 'off') return null;
-  // An ended link is handled on the start gate; nothing to show in the studio.
-  if (status === 'ended') return null;
 
   async function copyInvite() {
     if (!roomId) return;
@@ -114,6 +112,8 @@ export function JamStrip() {
           {status === 'reconnecting' && 'Reconnecting…'}
           {status === 'unavailable' && 'Jam rooms are unavailable right now'}
           {status === 'full' && 'That jam is full'}
+          {status === 'ended' && 'This jam has ended'}
+          {status === 'unshareable' && "This beat can't be shared as a jam"}
           {status === 'disconnected' && 'Jam disconnected'}
         </span>
       </p>
@@ -134,6 +134,10 @@ export function JamStrip() {
         <span className="jam-strip__hint">
           You're the only one here. Open the invite link in a second window to see it sync.
         </span>
+      )}
+      {status === 'ended' && <span className="jam-strip__hint">You're on your own project.</span>}
+      {status === 'unshareable' && (
+        <span className="jam-strip__hint">It doesn't fit in a room. Use Save or Share link instead.</span>
       )}
       {status === 'disconnected' && (
         <span className="jam-strip__hint">This beat is now a copy on your screen. It is not saved yet.</span>
@@ -164,7 +168,7 @@ export function JamStrip() {
             Leave
           </button>
         )}
-        {(status === 'unavailable' || status === 'full') && (
+        {(status === 'unavailable' || status === 'full' || status === 'ended' || status === 'unshareable') && (
           <button type="button" className="btn jam-btn" onClick={leaveJam}>
             Dismiss
           </button>

@@ -191,11 +191,11 @@ describe('act', () => {
     expect(room.dirty).toBe(false);
   });
 
-  it('acknowledges a no-op action so the sender can drop it', () => {
+  it('answers a no-op action to the sender alone so it can drop it', () => {
     const room = roomWithTwo();
     const out = send(room, 'c1', { t: 'act', opId: 1, action: step(4, false) });
-    expect(out).toHaveLength(1);
-    expect(out[0].msg).toMatchObject({ t: 'act', seq: 1, opId: 1 });
+    expect(errorOf(out, 'c1')).toMatchObject({ code: 'no-change', opId: 1 });
+    expect(room.state().seq).toBe(0);
   });
 
   it('a joiner arriving after three acts continues the sequence', () => {
@@ -219,10 +219,12 @@ describe('act', () => {
 
   it('rate limits a flood, then recovers as time passes', () => {
     const room = roomWithTwo();
+    // Some of these change nothing; those are answered 'no-change', which still counts as let through.
+    const limited_ = (out: Out[]) => out[0].msg.t === 'error' && out[0].msg.code === 'rate-limited';
     let opId = 0;
     for (let i = 0; i < RATE_BURST; i++) {
       const out = send(room, 'c1', { t: 'act', opId: ++opId, action: step(i % 16, i % 2 === 0) });
-      expect(out[0].msg.t).toBe('act');
+      expect(limited_(out)).toBe(false);
     }
     const limited = errorOf(send(room, 'c1', { t: 'act', opId: ++opId, action: step(0) }), 'c1');
     expect(limited).toMatchObject({ code: 'rate-limited', opId });
@@ -230,7 +232,7 @@ describe('act', () => {
     let ok = 0;
     for (let i = 0; i < 40; i++) {
       const out = send(room, 'c1', { t: 'act', opId: ++opId, action: step(i % 16, i % 2 === 0) });
-      if (out[0].msg.t === 'act') ok++;
+      if (!limited_(out)) ok++;
     }
     expect(ok).toBe(30);
   });
@@ -290,7 +292,7 @@ describe('hostile and malformed frames', () => {
     expect(JSON.stringify(room.state())).toBe(before);
   });
 
-  it('an action aimed at __proto__ is acknowledged as a no-op and changes nothing', () => {
+  it('an action aimed at __proto__ is answered as a no-op and changes nothing', () => {
     const room = roomWithTwo();
     const before = JSON.stringify(room.state().project);
     const out = send(room, 'c1', {
@@ -298,7 +300,7 @@ describe('hostile and malformed frames', () => {
       opId: 1,
       action: { type: 'setStep', patternId: '__proto__', channelId: 'ch-kick', step: 0, on: true },
     });
-    expect(out[0].msg.t).toBe('act');
+    expect(errorOf(out, 'c1').code).toBe('no-change');
     expect(JSON.stringify(room.state().project)).toBe(before);
     expect(({} as Record<string, unknown>).drumGrid).toBeUndefined();
   });

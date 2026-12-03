@@ -40,6 +40,12 @@ export function fakeJamNetwork() {
       }
     },
 
+    /** A frame from a connection that is not one of the app's sockets (another tab, a hostile client). */
+    inject(connId: string, msg: unknown) {
+      net.room.open(connId);
+      route(net.room.message(connId, JSON.stringify(msg)).out);
+    },
+
     get openCount() {
       return net.sockets.filter(s => s.readyState === 1).length;
     },

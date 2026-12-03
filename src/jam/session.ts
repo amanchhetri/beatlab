@@ -1,4 +1,5 @@
-import type { ProjectAction } from '../../shared/actions';
+import { cleanPatternName, type ProjectAction } from '../../shared/actions';
+import { validateProject } from '../../shared/validate';
 import type { Project } from '../../shared/project';
 import { ROOM_ID_RE, type ClientMessage, type Focus, type ServerMessage } from '../../shared/protocol';
 import { loadSavedProject, saveProjectNow, setPersistenceSuspended } from '../store/persistence';
@@ -55,6 +56,18 @@ function newClientId(): string {
   // by "Duplicate tab", and two tabs sharing an id would keep replacing each other.
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   return `tab-${Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * The project as a room will accept it, or null if it cannot be shared.
+ * Pattern names saved before names were limited are trimmed to fit.
+ */
+function shareable(project: Project): Project | null {
+  const patterns: Project['patterns'] = {};
+  for (const [id, pattern] of Object.entries(project.patterns)) {
+    patterns[id] = { ...pattern, name: cleanPatternName(pattern.name) ?? 'Pattern' };
+  }
+  return validateProject({ ...project, patterns });
 }
 
 export function createJamSession(deps: Deps) {
@@ -163,6 +176,9 @@ export function createJamSession(deps: Deps) {
       else notJoined('full');
     } else if (msg.code === 'replaced') {
       lost();
+    } else if (!welcomed && (msg.code === 'bad-message' || msg.code === 'too-large')) {
+      // The room refused the hello itself. Asking again would get the same answer.
+      notJoined(mode === 'create' ? 'unshareable' : 'unavailable');
     }
     // bad-message / too-large / rate-limited without an opId concern a frame
     // that changed nothing (presence, say); there is nothing to undo.
@@ -174,7 +190,7 @@ export function createJamSession(deps: Deps) {
   }
 
   /** Never got into the room. The store still holds the visitor's own project and autosave never stopped. */
-  function notJoined(status: 'ended' | 'full' | 'unavailable'): void {
+  function notJoined(status: 'ended' | 'full' | 'unavailable' | 'unshareable'): void {
     // Edits made while a new jam was still connecting were shown through the
     // pending list; they are already in the store, so they simply stay.
     teardown();
@@ -205,13 +221,20 @@ export function createJamSession(deps: Deps) {
     start(): void {
       const status = useJam.getState().status;
       if (!enabled || status === 'connecting' || inRoom(status)) return;
+      // The room only accepts a project that passes the shared validator. Check
+      // here first, so a beat it would refuse is reported at once and by name.
+      const seed = shareable(getProject(useStore));
+      if (!seed) {
+        useJam.setState({ ...JAM_OFF, status: 'unshareable' });
+        return;
+      }
       const roomId = newRoomId();
       mode = 'create';
       useJam.setState({ ...JAM_OFF, status: 'connecting', roomId });
       // Route edits through the sync straight away, so one made in the moment
       // before the room answers is queued for the room instead of overwritten.
       sync = newSync();
-      sync.reset(getProject(useStore), 0);
+      sync.reset(seed, 0);
       routeActions(useStore, action => sync?.dispatchLocal(action));
       connect(roomId);
     },

@@ -9,6 +9,7 @@ import type { Focus, Peer } from '../../shared/protocol';
  * ended        — the invite link pointed at a room that no longer exists
  * full         — the room already has its eight people
  * unavailable  — the jam server could not be reached
+ * unshareable  — this beat cannot be put in a room (too big, or not a valid project)
  * disconnected — was live, then lost for good; the beat stays as a local copy
  */
 export type JamStatus =
@@ -19,6 +20,7 @@ export type JamStatus =
   | 'ended'
   | 'full'
   | 'unavailable'
+  | 'unshareable'
   | 'disconnected';
 
 export type JamState = {

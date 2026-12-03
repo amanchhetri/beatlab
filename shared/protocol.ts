@@ -30,6 +30,8 @@ export type ErrorCode =
   | 'bad-message'
   | 'too-large'
   | 'rate-limited'
+  /** The edit changed nothing (already so, or not valid here). Always carries the opId; the sender drops it. */
+  | 'no-change'
   /** The same browser tab connected again; this older socket is being retired. */
   | 'replaced';
 

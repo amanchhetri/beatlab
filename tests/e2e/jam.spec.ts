@@ -90,6 +90,25 @@ test('a dead invite link says the jam has ended', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Start a jam' })).toBeEnabled();
 });
 
+test('a dead link found out after entering the studio still says so', async ({ page }) => {
+  // Hold the server's answer back so the visitor is already in the studio when it lands.
+  await page.routeWebSocket(/localhost:8787/, ws => {
+    const server = ws.connectToServer();
+    ws.onMessage(message => server.send(message));
+    server.onMessage(message => setTimeout(() => ws.send(message), 1500));
+    // Hold the close back too, so it still arrives after the message it follows.
+    server.onClose((code, reason) => setTimeout(() => ws.close({ code, reason }), 1700));
+  });
+  await page.goto('/?room=zzzzzzzzzy');
+  await expect(page.getByText('Joining a jam')).toBeVisible();
+  await openStudio(page);
+  await expect(strip(page).getByText('This jam has ended')).toBeVisible();
+  await strip(page).getByRole('button', { name: 'Dismiss' }).click();
+  await expect(strip(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Start a jam' })).toBeEnabled();
+  expect(page.url()).not.toContain('room=');
+});
+
 test('starting a jam with the server down falls back to solo', async ({ page }) => {
   test.setTimeout(90_000);
   await page.routeWebSocket(/localhost:8787/, ws => ws.close());

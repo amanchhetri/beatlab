@@ -1,4 +1,4 @@
-import { applyAction, isSafeId, type ProjectAction } from '../../shared/actions';
+import { applyAction, isSafeId, normalizeAction } from '../../shared/actions';
 import { MAX_PROJECT_BYTES, type Project } from '../../shared/project';
 import {
   MAX_MESSAGE_BYTES,
@@ -228,13 +228,19 @@ export class Room {
       return [this.error(connId, 'too-large', 'This jam is full of notes', false, opId)];
     }
 
-    this.project = next;
-    this.seq += 1;
     this.rememberOp(clientId, opId);
     this.unsaved = true;
-    // Broadcast even when the action changed nothing: the sender is waiting for
-    // this to drop the edit from its pending list.
-    return [{ to: 'all', msg: { t: 'act', seq: this.seq, from: peer.id, opId, action: m.action as ProjectAction } }];
+    // Relay a copy rebuilt from the fields the action type defines, never the
+    // object a client sent: nothing but the edit travels between people.
+    const action = next === this.project ? null : normalizeAction(m.action);
+    if (!action) {
+      // Nothing changed (already so, or not a valid edit here). Only the sender
+      // needs to hear, so it can drop the edit from its pending list.
+      return [this.error(connId, 'no-change', 'Nothing changed', false, opId)];
+    }
+    this.project = next;
+    this.seq += 1;
+    return [{ to: 'all', msg: { t: 'act', seq: this.seq, from: peer.id, opId, action } }];
   }
 
   private rememberOp(clientId: string, opId: number): void {

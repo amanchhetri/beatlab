@@ -14,6 +14,8 @@
 }
 .jam-strip--unavailable,
 .jam-strip--full,
+.jam-strip--ended,
+.jam-strip--unshareable,
 .jam-strip--disconnected {
   background: var(--rec);
   color: var(--rec-fg);
