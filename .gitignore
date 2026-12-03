@@ -25,3 +25,6 @@ test-results
 *.njsproj
 *.sln
 *.sw?
+
+# Cloudflare local state
+.wrangler

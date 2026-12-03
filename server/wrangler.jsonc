@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "beatlab-jam",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-05-01",
+  "durable_objects": {
+    "bindings": [{ "name": "JAM_ROOM", "class_name": "JamRoom" }]
+  },
+  // SQLite-backed storage is the only kind available on the Workers Free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JamRoom"] }],
+  "vars": {
+    // Comma-separated. Add any other origin the site is served from.
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173,https://beatlab-eight.vercel.app"
+  }
+}
